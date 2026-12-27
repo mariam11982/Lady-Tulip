@@ -184,9 +184,9 @@ window.LT_RUN = (at, go) => {
     const list = el('dl'); dl(list, all);
     const sum = el('p', { className: 'sum' }, pr || 'السعر بالاتفاق', el('small', { textContent: pr ? `${o.rest.length ? `يضاف لها: ${o.rest.join('، ')}. ` : ''}التوصيل يُحدد حسب الموقع.` : 'حسب العدد والموقع والتفاصيل.' }));
     const ok = el('p', { className: 'okay', hidden: true, role: 'status' }), say = t => { ok.textContent = t; ok.hidden = false; };
-    const wa = t => `https://wa.me/${shop.whatsapp}?text=${encodeURIComponent(t)}`, name = `LadyTulip-${o.ref}.pdf`;
+    const wa = t => `https://wa.me/${shop.whatsapp}?text=${encodeURIComponent(t)}`;
     // نجهّز الملف أول ما تفتح الصفحة، ونحفظه فقط لما يضغط العميل إرسال
-    const file = window.ltPdf({ ref: o.ref, rows: [...all, ...(o.rest.length ? [['نتفق على سعر', o.rest.join('، ')]] : [])], price: pr || 'السعر بالاتفاق', note: `التوصيل حسب الموقع، والحجز يتأكد بعد الاتفاق.`, logo: $('.foot img').src }).then(b => new File([b], name, { type: 'application/pdf' }));
+    const file = window.ltPdf({ ref: o.ref, rows: [...all, ...(o.rest.length ? [['نتفق على سعر', o.rest.join('، ')]] : [])], price: pr || 'السعر بالاتفاق', note: `التوصيل حسب الموقع، والحجز يتأكد بعد الاتفاق.`, logo: $('.foot img').src });
     file.catch(() => { });
     const base64 = f => new Promise((r, j) => { const x = new FileReader(); x.onload = () => r(x.result.split(',')[1]); x.onerror = j; x.readAsDataURL(f); });
     const save = async () => {
@@ -204,15 +204,7 @@ window.LT_RUN = (at, go) => {
       busy = false; send.textContent = 'إرسال الطلب عبر واتساب'; say(`فتحنا لك الواتساب والرسالة جاهزة. اضغط إرسال هناك عشان يوصلنا طلبك رقم ${o.ref}.`);
       location.assign(wa(link ? short : msg));
     });
-    // المشاركة ترفق الملف نفسه، والعميل يختار المحادثة. والأجهزة اللي ما تدعمها تحمّل الملف
-    const can = !!navigator.canShare?.({ files: [new File(['x'], name, { type: 'application/pdf' })] });
-    const pdfBtn = el('button', { type: 'button', className: 'btn line', textContent: can ? 'مشاركة ملف PDF' : 'تحميل ملف PDF' });
-    pdfBtn.addEventListener('click', async () => {
-      const f = await file.catch(() => null); if (!f) return say('ما قدرنا نجهّز الملف. أرسل الطلب من زر الواتساب.');
-      if (can) try { return await navigator.share({ files: [f] }); } catch (x) { if (x.name === 'AbortError') return; }
-      const a = el('a', { href: URL.createObjectURL(f), download: name }); document.body.append(a); a.click(); a.remove();
-    });
-    const acts = el('div', { className: 'acts' }, send, pdfBtn, el('a', { className: 'btn line', href: o.back + '#order', textContent: 'تعديل الطلب' }));
+    const acts = el('div', { className: 'acts' }, send, el('a', { className: 'btn line', href: o.back + '#order', textContent: 'تعديل الطلب' }));
     rv.append(el('div', { className: 'sheet' }, list, sum), el('p', { className: 'hint', textContent: 'إرسال الطلب ليس تأكيداً للحجز. نتفق معك على السعر النهائي والموعد، ثم نؤكده.' }), acts, ok);
   }
 };
