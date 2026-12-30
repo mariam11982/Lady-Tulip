@@ -32,10 +32,10 @@ button,input,select,textarea{font:inherit;color:inherit}button{cursor:pointer}
 .home{--dark:#2E253D}.home .top{position:sticky;top:0;background:var(--beige);padding-block:12px}html:has(.home){scroll-padding-top:86px}
 .hero{position:relative;height:min(80svh,860px);min-height:520px;background:var(--dark);overflow:hidden;display:flex;align-items:flex-end;justify-content:center;text-align:center;color:#fff}
 .slides,.slides img{position:absolute;inset:0;width:100%;height:100%}.slides img{object-fit:cover;opacity:0;animation:fade calc(var(--n)*6s) calc(var(--i)*6s) infinite}.slides img:first-child{opacity:1;animation-name:fade1}
-.slides::after{content:"";position:absolute;inset:0;background:linear-gradient(#2E253D59 0%,#2E253D66 40%,#2E253DE6 88%,#2E253D 100%)}
+.slides::after{content:"";position:absolute;inset:0;background:linear-gradient(#2E253D66 0%,#2E253D99 34%,#2E253DE6 84%,#2E253D 100%)}
 @keyframes fade{0%{opacity:0;transform:scale(1.07)}7%,25%{opacity:1}32%,100%{opacity:0;transform:none}}
 @keyframes fade1{0%,25%{opacity:1}32%{opacity:0}93%{opacity:0}100%{opacity:1}}
-.hero-t{position:relative;padding:0 var(--g) clamp(20px,4vh,44px);display:grid;gap:6px;justify-items:center}.arch{background:var(--beige);clip-path:url(#gate);width:clamp(158px,23svh,214px);aspect-ratio:.72;display:grid;place-items:end center;padding-bottom:9%;margin-bottom:14px}.arch img{width:52%;height:auto}.hero-t h1{font-size:clamp(34px,3.6vw,50px);color:#E4DAF0}.hero-t p{font:500 clamp(46px,7vw,98px)/1.1 Markazi,serif}
+.hero-t{position:relative;padding:0 var(--g) clamp(20px,4vh,44px);display:grid;gap:6px;justify-items:center}.hero-t h1{line-height:0;margin-bottom:clamp(14px,2.6vh,28px)}.hero-t h1 img{width:clamp(168px,25svh,236px);height:auto;filter:brightness(0) invert(1)}.hero-t p{font:500 clamp(46px,7vw,98px)/1.1 Markazi,serif}
 .say{text-align:center;display:grid;gap:18px;justify-items:center;padding-block:clamp(70px,10vw,150px)}.say h2{font-size:clamp(44px,6.2vw,88px)}.say p{font-size:clamp(18px,1.9vw,23px)}.say .acts{justify-content:center;margin-top:10px}
 /* النبذة */
 .tale{background:var(--dark);color:#fff;text-align:center;padding-block:clamp(28px,5vh,60px) clamp(90px,18vh,190px);position:relative;overflow:hidden}.tale::before,.tale::after{content:"";position:absolute;width:clamp(150px,24vw,360px);aspect-ratio:.66;background:#fff;opacity:.045;clip-path:url(#gate)}.tale::before{inset-inline-start:-8%;top:8%}.tale::after{inset-inline-end:-8%;bottom:-12%}
