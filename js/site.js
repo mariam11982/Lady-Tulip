@@ -77,12 +77,18 @@ window.LT_RUN = (at, go) => {
   document.documentElement.classList.add('js');
   const shop = JSON.parse($('#shop').textContent);
 
-  // شاشة النبذة
-  const wel = $('#welcome');
-  if (wel) {
-    const rest = [...document.body.children].filter(e => e !== wel), open = !document.documentElement.classList.contains('seen');
-    rest.forEach(e => e.inert = open);
-    $('#enter').onclick = () => { try { sessionStorage.setItem('lt-seen', '1'); } catch { } rest.forEach(e => e.inert = false); wel.classList.add('out'); setTimeout(() => document.documentElement.classList.add('seen'), matchMedia('(prefers-reduced-motion:reduce)').matches ? 0 : 600); };
+  // النبذة: الكلام يبدأ باهت ويضوي كلمة كلمة مع النزول، ويرجع مع الطلوع
+  const glow = $('.glow');
+  if (glow && !matchMedia('(prefers-reduced-motion:reduce)').matches) {
+    $$('p', glow).forEach(p => p.replaceChildren(...p.textContent.split(/\s+/).flatMap(w => [el('span', { textContent: w }), ' '])));
+    const W = $$('span', glow); let wait;
+    const light = () => {
+      wait = 0; if (!glow.isConnected) return removeEventListener('scroll', ask);
+      const r = glow.getBoundingClientRect(), k = (innerHeight * .8 - r.top) / (r.height + innerHeight * .12) * (W.length + 5);
+      W.forEach((w, i) => w.style.opacity = (.2 + .8 * Math.min(1, Math.max(0, (k - i) / 5))).toFixed(2));
+    };
+    const ask = () => { wait ||= requestAnimationFrame(light); };
+    addEventListener('scroll', ask, { passive: true }); addEventListener('resize', ask); light();
   }
 
   const menu = $('.menu'), nav = $('#nav');
