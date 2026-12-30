@@ -1,73 +1,3 @@
-// يرسم ملف الطلب على ورق A4 ويحوّله إلى PDF داخل متصفح العميل.
-// الرسم على canvas يضمن ظهور الحروف العربية متصلة وبالاتجاه الصحيح.
-window.ltPdf = async ({ ref, rows, price, note, logo }) => {
-  const W = 1240, H = 1754, K = 1.4, M = 110, LABEL = 270, LINE = 50, BOTTOM = H - 130;
-  const INK = '#352B45', SOFT = '#6A5F78', LAV = '#786694';
-  await Promise.all(['500 60px Markazi', '400 30px Plex', '600 30px Plex'].flatMap(f => [document.fonts.load(f, 'طلب'), document.fonts.load(f, 'A1')])).catch(() => { });
-  const im = new Image(); im.src = logo; await im.decode();
-
-  const pages = []; let c, y;
-  const text = (t, x, yy, font, color, align = 'right') => { c.font = font; c.fillStyle = color; c.textAlign = align; c.fillText(t, x, yy); };
-  const rule = yy => { c.fillStyle = '#DDD3E8'; c.fillRect(M, yy, W - 2 * M, 2); };
-  const page = () => {
-    const cv = document.createElement('canvas'); cv.width = W * K; cv.height = H * K; c = cv.getContext('2d'); c.scale(K, K); c.direction = 'rtl'; c.textBaseline = 'alphabetic';
-    c.fillStyle = '#FFFFFF'; c.fillRect(0, 0, W, H); c.fillStyle = LAV; c.fillRect(0, 0, W, 14);
-    const first = !pages.length, h = first ? 230 : 120, w = h * im.naturalWidth / im.naturalHeight;
-    c.drawImage(im, M, 60, w, h);
-    text(first ? 'طلب جديد' : 'تابع الطلب', W - M, first ? 165 : 130, `500 ${first ? 88 : 56}px Markazi`, INK);
-    if (first) text(`رقم الطلب: \u2066${ref}\u2069`, W - M, 225, '400 30px Plex', SOFT);
-    pages.push(cv); y = first ? 340 : 220; rule(y);
-  };
-  const wrap = (t, max) => {
-    c.font = '400 31px Plex'; const out = [];
-    for (const para of String(t).split('\n')) {
-      let l = '';
-      for (let w of para.split(/\s+/)) {
-        if (l && c.measureText(l + ' ' + w).width <= max) { l += ' ' + w; continue; }
-        if (l) out.push(l);
-        // كلمة أطول من السطر، مثل رابط الخرائط
-        while (c.measureText(w).width > max) { let n = w.length; while (n > 1 && c.measureText(w.slice(0, n)).width > max) n--; out.push(w.slice(0, n)); w = w.slice(n); }
-        l = w;
-      }
-      out.push(l);
-    }
-    return out;
-  };
-
-  page();
-  for (const [k, v] of rows) {
-    const L = wrap(v, W - 2 * M - LABEL);
-    if (y + Math.min(L.length, 3) * LINE + 36 > BOTTOM) page();
-    y += 58; text(k, W - M, y, '600 29px Plex', LAV);
-    L.forEach((l, i) => {
-      if (i) { y += LINE; if (y > BOTTOM) { page(); y += 58; } }
-      text(/^[+\d\s-]+$|^https?:|^\S+@\S+$/.test(l) ? `\u2066${l}\u2069` : l, W - M - LABEL, y, '400 31px Plex', INK);
-    });
-    y += 28; rule(y);
-  }
-  if (y + 170 > BOTTOM) page();
-  c.fillStyle = '#EFE9F5'; c.fillRect(M, y + 36, W - 2 * M, 130);
-  text(price, W - M - 36, y + 96, '500 52px Markazi', INK);
-  text(note, W - M - 36, y + 140, '400 25px Plex', SOFT);
-  pages.forEach((cv, i) => { c = cv.getContext('2d'); text('ليدي توليب، ضيافة وتنسيق مناسبات', W - M, H - 60, '400 24px Plex', SOFT); if (pages.length > 1) text(`\u2066${i + 1} / ${pages.length}\u2069`, M, H - 60, '400 24px Plex', SOFT, 'left'); });
-
-  // تجميع ملف PDF: صورة واحدة لكل صفحة
-  const enc = new TextEncoder(), parts = [], at = []; let size = 0;
-  const put = b => { const u = typeof b === 'string' ? enc.encode(b) : b; parts.push(u); size += u.length; };
-  const obj = (n, ...b) => { at[n] = size; put(`${n} 0 obj\n`); b.forEach(put); put('\nendobj\n'); };
-  put('%PDF-1.4\n');
-  obj(1, '<</Type/Catalog/Pages 2 0 R>>');
-  obj(2, `<</Type/Pages/Count ${pages.length}/Kids[${pages.map((_, i) => `${3 + i * 3} 0 R`).join(' ')}]>>`);
-  for (const [i, cv] of pages.entries()) {
-    const n = 3 + i * 3, jpg = new Uint8Array(await (await new Promise(r => cv.toBlob(r, 'image/jpeg', .88))).arrayBuffer()), draw = 'q 595 0 0 842 0 0 cm /I Do Q';
-    obj(n, `<</Type/Page/Parent 2 0 R/MediaBox[0 0 595 842]/Resources<</XObject<</I ${n + 1} 0 R>>>>/Contents ${n + 2} 0 R>>`);
-    obj(n + 1, `<</Type/XObject/Subtype/Image/Width ${cv.width}/Height ${cv.height}/ColorSpace/DeviceRGB/BitsPerComponent 8/Filter/DCTDecode/Length ${jpg.length}>>stream\n`, jpg, '\nendstream');
-    obj(n + 2, `<</Length ${draw.length}>>stream\n${draw}\nendstream`);
-  }
-  const start = size, N = at.length;
-  put(`xref\n0 ${N}\n0000000000 65535 f \n${at.slice(1).map(o => String(o).padStart(10, '0') + ' 00000 n \n').join('')}trailer\n<</Size ${N}/Root 1 0 R>>\nstartxref\n${start}\n%%EOF`);
-  return new Blob(parts, { type: 'application/pdf' });
-};
 window.LT_RUN = (at, go) => {
   const $ = (q, r = document) => r.querySelector(q), $$ = (q, r = document) => [...r.querySelectorAll(q)];
   const store = { get(k) { try { return JSON.parse(localStorage.getItem(k)); } catch { return (window.LT_MEM ||= {})[k] ?? null; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch { (window.LT_MEM ||= {})[k] = v; } } };
@@ -116,7 +46,7 @@ window.LT_RUN = (at, go) => {
   // نموذج الطلب
   const f = $('#form');
   if (f) {
-    const id = f.dataset.service, KEY = 'lt-draft-' + id, D = store.get(KEY) || { v: {}, img: [] }, kind = f.dataset.kind;
+    const id = f.dataset.service, KEY = 'lt-draft-' + id, D = store.get(KEY) || { v: {} }, kind = f.dataset.kind;
     const checked = n => $$(`input[name="${n}"]:checked`, f), val = n => { const e = f.elements[n]; return e && !(e instanceof RadioNodeList) && !/radio|checkbox/.test(e.type) ? e.value.trim() : checked(n).map(x => x.value).join('، '); };
     const now = new Date(), iso = d => [d.getFullYear(), d.getMonth() + 1, d.getDate()].map(x => String(x).padStart(2, '0')).join('-');
     f.elements.date.min = iso(now);
@@ -132,7 +62,6 @@ window.LT_RUN = (at, go) => {
       add(f.dataset.side === 'الأفراد' ? 'نوع المناسبة' : 'نوع الفعالية', f.elements.occasion ? val('occasion') : '');
       if (f.elements.count) add(f.dataset.count, latin(val('count')));
       add('التاريخ', val('date')); add('الموقع', [val('city'), val('place')].filter(Boolean).join('، ')); add('التفاصيل', val('notes'));
-      if (D.img.length) add('صور مرجعية', String(D.img.length));
       return L;
     };
     const price = () => {
@@ -153,21 +82,6 @@ window.LT_RUN = (at, go) => {
     const change = e => { if (e.target.name) err(e.target.name, ''); if (e.target.name === 'via') err('contact', ''); keep(); paint(); };
     f.addEventListener('input', change); f.addEventListener('change', change);
 
-    const th = $('#thumbs'), thumbs = () => th && th.replaceChildren(...D.img.map((x, i) => { const b = el('button', { type: 'button', textContent: 'حذف' }); b.addEventListener('click', () => { D.img.splice(i, 1); keep(); thumbs(); paint(); }); return el('div', {}, el('img', { src: x.t, alt: `صورة مرجعية ${i + 1}` }), b); }));
-    const shrink = async (file, max, ql) => { const b = await createImageBitmap(file), k = Math.min(1, max / Math.max(b.width, b.height)), c = el('canvas', { width: Math.round(b.width * k), height: Math.round(b.height * k) }); c.getContext('2d').drawImage(b, 0, 0, c.width, c.height); return c; };
-    $('#refs')?.addEventListener('change', async e => {
-      err('refs', '');
-      for (const file of [...e.target.files]) {
-        if (D.img.length >= 3) { err('refs', 'تقدر ترفق حتى 3 صور.'); break; }
-        try {
-          const c = await shrink(file, 1400), blob = await new Promise(r => c.toBlob(r, 'image/jpeg', .8)), t = (await shrink(file, 180)).toDataURL('image/jpeg', .7);
-          const r = await fetch('/api/reference', { method: 'POST', body: blob }), j = await r.json(); if (!r.ok) throw j.error;
-          D.img.push({ id: j.id, t }); keep(); thumbs(); paint();
-        } catch (x) { err('refs', typeof x === 'string' ? x : 'ما قدرنا نرفع الصورة. جرّب صورة ثانية، أو أرسلها في الواتساب.'); }
-      }
-      e.target.value = '';
-    });
-
     const check = () => {
       const E = {}, need = (n, m) => { if (f.elements[n] && !val(n)) E[n] = m; };
       need('design', 'اختر تصميماً، أو اختر تصميم خاص.'); need('package', 'اختر عدد الضيوف.'); need('drinks', 'اختر مشروباتك.'); need('addon', 'اختر الإضافات، أو بدون إضافات.'); need('occasion', 'حدّد نوع المناسبة.');
@@ -182,10 +96,10 @@ window.LT_RUN = (at, go) => {
     f.addEventListener('submit', e => {
       e.preventDefault(); if (!check()) return; keep();
       const p = price(), A = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789', R = crypto.getRandomValues(new Uint8Array(6));
-      const o = { ref: 'LT-' + [...R].map(x => A[x % A.length]).join(''), service: id, serviceName: f.dataset.name, side: f.dataset.side, back: at.pathname, lines: lines(), price: p.n, rest: p.rest, package: checked('package')[0]?.value || '', images: D.img.map(x => x.id), org: val('org'), name: val('name'), via: val('via'), contact: latin(val('contact')) };
+      const o = { ref: 'LT-' + [...R].map(x => A[x % A.length]).join(''), service: id, serviceName: f.dataset.name, side: f.dataset.side, back: at.pathname, lines: lines(), price: p.n, rest: p.rest, org: val('org'), name: val('name'), via: val('via'), contact: latin(val('contact')) };
       store.set('lt-order', o); go('/review');
     });
-    thumbs(); paint();
+    paint();
   }
 
   // المراجعة والإرسال
@@ -194,30 +108,14 @@ window.LT_RUN = (at, go) => {
     $('#r-empty').remove();
     const who = [...(o.org ? [['الجهة', o.org]] : []), ['الاسم', o.name], ['عرض السعر عبر', o.via], [{ 'إيميل': 'إيميل العميل', 'اتصال': 'جوال العميل' }[o.via] || 'واتساب العميل', o.contact]], all = [['نوع العميل', o.side], ['الخدمة', o.serviceName], ...o.lines, ...who];
     const pr = o.price ? `${sar(o.price)}` : '';
-    const msg = ['السلام عليكم، أرغب في الحصول على عرض سعر من ليدي توليب.', '', `رقم الطلب: ${o.ref}`, ...all.map(([a, b]) => `${a}: ${b}`), ...(pr ? [`السعر الثابت: ${pr} (قبل التوصيل)`] : []), ...(o.rest.length ? [`نتفق على سعر: ${o.rest.join('، ')}`] : [])].join('\n');
+    const part = L => ['', ...L.map(([a, b]) => `${a}: ${b}`)];
+    const msg = ['السلام عليكم، أرغب في الحصول على عرض سعر من ليدي توليب.', '', `رقم الطلب: ${o.ref}`, ...part([['نوع العميل', o.side], ['الخدمة', o.serviceName], ...o.lines]), ...part(who), ...(pr || o.rest.length ? [''] : []), ...(pr ? [`السعر الثابت: ${pr} (قبل التوصيل)`] : []), ...(o.rest.length ? [`نتفق على سعر: ${o.rest.join('، ')}`] : [])].join('\n');
     const list = el('dl'); dl(list, all);
     const sum = el('p', { className: 'sum' }, pr || 'السعر بالاتفاق', el('small', { textContent: pr ? `${o.rest.length ? `يضاف لها: ${o.rest.join('، ')}. ` : ''}التوصيل يُحدد حسب الموقع.` : 'حسب العدد والموقع والتفاصيل.' }));
-    const ok = el('p', { className: 'okay', hidden: true, role: 'status' }), say = t => { ok.textContent = t; ok.hidden = false; };
-    const wa = t => `https://wa.me/${shop.whatsapp}?text=${encodeURIComponent(t)}`;
-    // نجهّز الملف أول ما تفتح الصفحة، ونحفظه فقط لما يضغط العميل إرسال
-    const file = window.ltPdf({ ref: o.ref, rows: [...all, ...(o.rest.length ? [['نتفق على سعر', o.rest.join('، ')]] : [])], price: pr || 'السعر بالاتفاق', note: `التوصيل حسب الموقع، والحجز يتأكد بعد الاتفاق.`, logo: $('.foot img').src });
-    file.catch(() => { });
-    const base64 = f => new Promise((r, j) => { const x = new FileReader(); x.onload = () => r(x.result.split(',')[1]); x.onerror = j; x.readAsDataURL(f); });
-    const save = async () => {
-      if (o.file) return o.file;
-      const pdf = await file.then(base64).catch(() => '');
-      const r = await fetch('/api/orders', { method: 'POST', headers: { 'content-type': 'application/json' }, signal: AbortSignal.timeout(12000), body: JSON.stringify({ ref: o.ref, service: o.service, package: o.package, name: [o.name, o.org].filter(Boolean).join('، '), contact: `${o.via}: ${o.contact}`, lines: o.lines, images: o.images, pdf }) });
-      if (r.ok) { o.file = (await r.json()).file; store.set('lt-order', o); }
-      return o.file;
-    };
-    // لو تعذّر حفظ الملف، تنرسل التفاصيل نصاً حتى ما يضيع الطلب
-    const send = el('a', { className: 'btn', textContent: 'إرسال الطلب عبر واتساب', href: wa(['السلام عليكم، أرغب في الحصول على عرض سعر من ليدي توليب.', '', 'ملف الطلب رقم ' + o.ref + ':', '(رابط ملف PDF يظهر هنا بعد نشر الموقع)'].join('\n')), target: '_blank', rel: 'noopener' }); let busy;
-    send.addEventListener('click', async e => {
-      return say('هذي معاينة. بعد نشر الموقع يكون رابط ملف PDF داخل الرسالة.'); send.textContent = 'نجهّز ملف الطلب…';
-      const link = await save().catch(() => ''), short = ['السلام عليكم، أرغب في الحصول على عرض سعر من ليدي توليب.', '', `ملف الطلب رقم ${o.ref}:`, location.origin + link].join('\n');
-      busy = false; send.textContent = 'إرسال الطلب عبر واتساب'; say(`فتحنا لك الواتساب والرسالة جاهزة. اضغط إرسال هناك عشان يوصلنا طلبك رقم ${o.ref}.`);
-      location.assign(wa(link ? short : msg));
-    });
+    const ok = el('p', { className: 'okay', hidden: true, role: 'status', textContent: `فتحنا لك الواتساب وطلبك مكتوب. اضغط إرسال هناك عشان يوصلنا طلبك رقم ${o.ref}.` });
+    // الطلب يروح من جوال العميل للواتساب مباشرة، والموقع ما يستقبله ولا يحفظه
+    const send = el('a', { className: 'btn', textContent: 'إرسال الطلب عبر واتساب', href: `https://wa.me/${shop.whatsapp}?text=${encodeURIComponent(msg)}`, target: '_blank', rel: 'noopener' });
+    send.addEventListener('click', () => { ok.hidden = false; });
     const acts = el('div', { className: 'acts' }, send, el('a', { className: 'btn line', href: o.back + '#order', textContent: 'تعديل الطلب' }));
     rv.append(el('div', { className: 'sheet' }, list, sum), el('p', { className: 'hint', textContent: 'إرسال الطلب ليس تأكيداً للحجز. نتفق معك على السعر النهائي والموعد، ثم نؤكده.' }), acts, ok);
   }
