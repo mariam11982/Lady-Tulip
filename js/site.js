@@ -77,6 +77,14 @@ window.LT_RUN = (at, go) => {
   document.documentElement.classList.add('js');
   const shop = JSON.parse($('#shop').textContent);
 
+  // شاشة النبذة
+  const wel = $('#welcome');
+  if (wel) {
+    const rest = [...document.body.children].filter(e => e !== wel), open = !document.documentElement.classList.contains('seen');
+    rest.forEach(e => e.inert = open);
+    $('#enter').onclick = () => { try { sessionStorage.setItem('lt-seen', '1'); } catch { } rest.forEach(e => e.inert = false); wel.classList.add('out'); setTimeout(() => document.documentElement.classList.add('seen'), matchMedia('(prefers-reduced-motion:reduce)').matches ? 0 : 600); };
+  }
+
   const menu = $('.menu'), nav = $('#nav');
   menu?.addEventListener('click', () => { const o = nav.classList.toggle('open'); menu.setAttribute('aria-expanded', o); menu.textContent = o ? 'إغلاق' : 'القائمة'; });
   nav?.addEventListener('click', e => { if (e.target.closest('a') && nav.classList.contains('open')) menu.click(); });
