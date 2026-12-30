@@ -31,7 +31,9 @@ window.LT_RUN = (at, go) => {
   }
 
   // المعرض: تصنيف وتكبير
-  $$('.tabs button').forEach(b => b.addEventListener('click', () => { $$('.tabs button').forEach(x => x.setAttribute('aria-pressed', x === b)); $$('.all .shot').forEach(s => s.hidden = !!b.dataset.cat && s.dataset.cat !== b.dataset.cat); }));
+  const cell = (i, n, c) => { const k = i % c, r = Math.floor(i / c), R = Math.ceil(n / c), at = x => x < 1 || x >= R ? x * 16 : x * 16 + [2, -2, 1, -1][(k + x - 1) % 4]; return `${at(r) + 1}/${k + 1}/span ${at(r + 1) - at(r)}`; };
+  $$('.tabs button').forEach(b => b.addEventListener('click', () => { $$('.tabs button').forEach(x => x.setAttribute('aria-pressed', x === b)); $$('.all .shot').forEach(s => s.hidden = !!b.dataset.cat && s.dataset.cat !== b.dataset.cat);
+    const L = $$('.all .shot:not([hidden])'); L.forEach((s, i) => { s.style.setProperty('--a', cell(i, L.length, 4)); s.style.setProperty('--b', cell(i, L.length, 2)); }); }));
   $$('[data-gallery]').forEach(g => g.addEventListener('click', e => {
     const a = e.target.closest('a[data-full]'); if (!a) return; e.preventDefault();
     const L = $$('.shot:not([hidden]) a', g); let i = L.indexOf(a);
