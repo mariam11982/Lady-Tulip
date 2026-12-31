@@ -57,10 +57,12 @@ window.LT_RUN = (at, go) => {
     const q = new URLSearchParams(at.search); for (const [k, n] of [['p', 'package'], ['design', 'design']]) { const e = q.get(k) && $$(`input[name="${n}"]`, f).find(x => x.value === q.get(k)); if (e) e.checked = true; }
     const adds = () => { const a = val('addon'); return { sweet: a.includes('حلا'), savory: a.includes('موالح') }; };
     const sweets = () => { const a = adds(); return $$('select[data-sweet]', f).filter(s => s.value && a[s.closest('[data-f]').dataset.f]).map(s => ({ t: `${s.dataset.sweet} (${s.value})`, p: +s.selectedOptions[0].dataset.price || 0 })); };
+    // المشروب الزائد عن اثنين: عدد الأكواب × سعر الكوب
+    const extra = () => { const on = checked('drinks').length > 2, n = on ? +latin(val('cups')) || 0 : 0; return { on, n, p: n * shop.cup }; };
     const lines = () => {
       const L = [], add = (k, v) => v && L.push([k, v]);
       if (kind === 'package') add('التصميم', checked('design')[0]?.dataset.t);
-      if (kind === 'coffee') { add('الباقة', checked('package')[0]?.dataset.t); add('الشاهي', val('teas')); add('المشروبات', val('drinks')); add('الإضافات', val('addon')); add('الأصناف', sweets().map(s => s.t).join('، ')); }
+      if (kind === 'coffee') { add('الباقة', checked('package')[0]?.dataset.t); add('الشاهي', val('teas')); add('المشروبات', val('drinks')); const x = extra(); if (x.p) add('أكواب زيادة', `${x.n} × ${shop.cup} = ${sar(x.p)}`); add('الإضافات', val('addon')); add('الأصناف', sweets().map(s => s.t).join('، ')); }
       add(f.dataset.side === 'الأفراد' ? 'نوع المناسبة' : 'نوع الفعالية', f.elements.occasion ? val('occasion') : '');
       if (f.elements.count) add(f.dataset.count, latin(val('count')));
       add('التاريخ', val('date')); add('الموقع', [val('city'), val('place')].filter(Boolean).join('، ')); add('التفاصيل', val('notes'));
@@ -68,12 +70,13 @@ window.LT_RUN = (at, go) => {
     };
     const price = () => {
       const p = +(checked(kind === 'coffee' ? 'package' : 'design')[0]?.dataset.price || 0), s = sweets(), sp = s.reduce((a, x) => a + x.p, 0), a = adds();
-      const rest = s.filter(x => !x.p).map(x => x.t); if ((a.sweet || a.savory) && !s.length) rest.push('الإضافات'); if (checked('drinks').length > 2) rest.push('المشروبات الزائدة (' + shop.cup + ' ريال للكوب)');
-      return p ? { n: p + sp, rest } : { n: 0, rest: [] };
+      const rest = s.filter(x => !x.p).map(x => x.t); if ((a.sweet || a.savory) && !s.length) rest.push('الإضافات'); const x = extra(); if (x.on && !x.p) rest.push('المشروبات الزائدة (' + shop.cup + ' ريال للكوب)');
+      return p ? { n: p + sp + x.p, rest } : { n: 0, rest: [] };
     };
     const paint = () => {
       const a = adds(); for (const k of ['sweet', 'savory']) { const b = $(`[data-f="${k}"]`, f); if (b) b.hidden = !a[k]; }
       const dn = $('#drinks-n'); if (dn) { const n = checked('drinks').length; dn.textContent = n > 2 ? `اخترت ${n}. الزائد عن مشروبين بـ${shop.cup} ريال للكوب.` : n ? `اخترت ${n} من 2.` : ''; }
+      const cb = $('[data-f=cups]', f); if (cb) cb.hidden = !extra().on;
       const tn = $('#teas-n'); if (tn) { const n = checked('teas').length; tn.textContent = n ? `اخترت ${n} من 3.` : ''; $$('[name=teas]').forEach(x => { x.disabled = n >= 3 && !x.checked; }); }
       const dt = val('date'); $('#date-n').hidden = !(dt && new Date(dt + 'T12:00') - now < 7 * 864e5);
       const mail = val('via') === 'إيميل', c = f.elements.contact; $('label[for=contact]').textContent = mail ? 'الإيميل' : val('via') === 'اتصال' ? 'رقم الجوال' : 'رقم الواتساب'; c.type = mail ? 'email' : 'tel'; c.autocomplete = mail ? 'email' : 'tel'; c.placeholder = mail ? 'name@example.com' : '05xxxxxxxx';
@@ -87,7 +90,7 @@ window.LT_RUN = (at, go) => {
 
     const check = () => {
       const E = {}, need = (n, m) => { if (f.elements[n] && !val(n)) E[n] = m; };
-      need('design', 'اختر تصميماً، أو اختر تصميم خاص.'); need('package', 'اختر عدد الضيوف.'); need('teas', 'اختر أنواع الشاهي.'); need('drinks', 'اختر مشروباتك.'); need('addon', 'اختر الإضافات، أو بدون إضافات.'); need('occasion', 'حدّد نوع المناسبة.');
+      need('design', 'اختر تصميماً، أو اختر تصميم خاص.'); need('package', 'اختر عدد الضيوف.'); need('teas', 'اختر أنواع الشاهي.'); need('drinks', 'اختر مشروباتك.'); if (extra().on && !/^[1-9]\d{0,4}$/.test(latin(val('cups')))) E.cups = 'اكتب عدد الأكواب بالأرقام.'; need('addon', 'اختر الإضافات، أو بدون إضافات.'); need('occasion', 'حدّد نوع المناسبة.');
       if (f.elements.count) { const n = latin(val('count')), m = +f.elements.count.dataset.min || 1; if (!/^\d{1,6}$/.test(n) || +n < 1) E.count = 'اكتب العدد بالأرقام.'; else if (+n < m) E.count = `الباقة المتكاملة لعدد ${m} شخص فأكثر.`; }
       need('date', 'اختر التاريخ.'); if (val('date') && val('date') < iso(now)) E.date = 'التاريخ فات، اختر تاريخاً قادماً.'; need('city', 'اختر المدينة.'); need('place', 'اكتب الحي أو رابط الموقع.');
       if (kind !== 'coffee') need('notes', 'اكتب لنا المطلوب ولو بسطر واحد.'); need('org', 'اكتب اسم الجهة.'); need('name', 'اكتب الاسم.');
